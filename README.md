@@ -47,5 +47,6 @@ Envío real de llamadas o mensajes, reintentos y colas de entrega, autenticació
 
 - Esquema en `prisma/schema.prisma`; migraciones SQL en `prisma/migrations` (los `CHECK` viven ahí porque Prisma no los modela).
 - El cliente se genera con `pnpm prisma:generate` (ya lo hacen `build`, `test` y `start:dev`) y no se versiona.
-- Lecturas y actualizaciones simples van por Prisma Client; lo que Prisma no expresa (upsert por lote con `unnest`, `FOR UPDATE`) va como SQL enlazado vía `DbService.query`.
-- Transacciones: `UnitOfWork.run` abre una transacción de Prisma y `DbService` la usa sola dentro del bloque.
+- Todo el acceso a datos es Prisma Client, sin SQL escrito a mano. La única excepción son las migraciones, que son SQL porque llevan los `CHECK` que Prisma no modela.
+- Transacciones: `UnitOfWork.run` abre una transacción de Prisma en aislamiento `SERIALIZABLE` y `DbService` la usa sola dentro del bloque. Prisma no tiene `FOR UPDATE`: si dos envíos pisan el mismo recordatorio, Postgres aborta uno y se repite entero (hasta 3 veces), así no se envía dos veces.
+- Pruebas e2e: cada ejecución crea una base nueva (`notificaciones_test_<sufijo>`) con `prisma migrate deploy`. Son desechables: `docker compose down -v` las borra todas.

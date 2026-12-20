@@ -7,22 +7,12 @@ import { PrismaService } from './prisma.service';
 type Cliente = Prisma.TransactionClient;
 const transactionStorage = new AsyncLocalStorage<Cliente>();
 
-/** Prisma devuelve BigInt (count, bigserial) y Decimal (sum, round): el dominio trabaja con number. */
-function normalizar<T>(valor: T): T {
-  if (typeof valor === 'bigint') return Number(valor) as T;
-  if (Prisma.Decimal.isDecimal(valor)) return (valor as Prisma.Decimal).toNumber() as T;
-  if (Array.isArray(valor)) return valor.map(normalizar) as T;
-  if (valor && typeof valor === 'object' && !(valor instanceof Date)) {
-    return Object.fromEntries(Object.entries(valor).map(([k, v]) => [k, normalizar(v)])) as T;
-  }
-  return valor;
-}
+const REINTENTOS_SERIALIZACION = 6;
+const espera = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
+/** P2034: Postgres abortó la transacción por conflicto de serialización o interbloqueo; se puede repetir entera. */
+const esConflictoDeSerializacion = (e: unknown): boolean => (e as { code?: string })?.code === 'P2034';
 
-/**
- * Único punto de acceso a la base. `client` es el cliente de Prisma (o la transacción en curso dentro de
- * `UnitOfWork.run`); `query` es la salida de emergencia para lo que Prisma no expresa (bloqueos FOR UPDATE,
- * upserts por lote, funciones de ventana), siempre con parámetros enlazados.
- */
+/** Único punto de acceso a la base: el cliente de Prisma (o la transacción en curso dentro de `UnitOfWork.run`). */
 @Injectable()
 export class DbService {
   constructor(private readonly prisma: PrismaService) {}
@@ -31,21 +21,17 @@ export class DbService {
     return transactionStorage.getStore() ?? this.prisma;
   }
 
-  async query<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T[]> {
-    const filas = await this.client.$queryRawUnsafe<T[]>(sql, ...params);
-    return normalizar(filas);
-  }
-
-  async queryOne<T = Record<string, any>>(sql: string, params: unknown[] = []): Promise<T | null> {
-    const filas = await this.query<T>(sql, params);
-    return filas[0] ?? null;
+  /** Atómico: reutiliza la transacción en curso o abre una. */
+  async enTransaccion<T>(work: (tx: Cliente) => Promise<T>): Promise<T> {
+    const actual = transactionStorage.getStore();
+    return actual ? work(actual) : this.prisma.$transaction(work);
   }
 
   /** Para el readiness: responde si la base contesta dentro del tiempo dado. */
   async ping(timeoutMs: number): Promise<boolean> {
     try {
       await Promise.race([
-        this.prisma.$queryRaw`SELECT 1`,
+        this.prisma.recordatorio.findFirst({ select: { id: true } }),
         new Promise((_, rechazar) => setTimeout(() => rechazar(new Error('timeout')), timeoutMs)),
       ]);
       return true;
@@ -55,14 +41,29 @@ export class DbService {
   }
 }
 
+/**
+ * Unidad de trabajo en aislamiento SERIALIZABLE: sin bloqueos manuales (Prisma no tiene FOR UPDATE), la base
+ * detecta que dos transacciones se pisan, aborta una y aquí se repite entera (lee de nuevo y decide de nuevo).
+ */
 @Injectable()
 export class PrismaUnitOfWork extends UnitOfWorkPort {
   constructor(private readonly prisma: PrismaService) {
     super();
   }
 
-  run<T>(work: () => Promise<T>): Promise<T> {
+  async run<T>(work: () => Promise<T>): Promise<T> {
     if (transactionStorage.getStore()) return work(); // ya estamos dentro de una transacción
-    return this.prisma.$transaction((tx) => transactionStorage.run(tx, work), { maxWait: 5000, timeout: 15000 });
+    for (let intento = 1; ; intento++) {
+      try {
+        return await this.prisma.$transaction((tx) => transactionStorage.run(tx, work), {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          maxWait: 5000,
+          timeout: 15000,
+        });
+      } catch (error) {
+        if (!esConflictoDeSerializacion(error) || intento >= REINTENTOS_SERIALIZACION) throw error;
+        await espera(10 * intento + Math.floor(Math.random() * 20)); // reparte los reintentos para no chocar otra vez
+      }
+    }
   }
 }
