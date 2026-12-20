@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { toSqlTimestamp } from '@/shared/application/dto/local-time';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import type { Recordatorio as FilaRecordatorio } from '@/shared/infrastructure/database/prisma/generated/client';
 import { EstadoRecordatorio, NuevoRecordatorio, Recordatorio } from '../../domain/entities/recordatorio.entity';
@@ -30,6 +29,21 @@ const mapear = (r: FilaRecordatorio): Recordatorio => ({
   enviadoPor: r.enviadoPor,
 });
 
+const aFila = (r: NuevoRecordatorio, creadoEn: Date) => ({
+  citaId: r.citaId,
+  pacienteId: r.pacienteId,
+  tipoIdentificador: r.tipoIdentificador,
+  centroId: r.centroId,
+  fechaCita: aFechaDB(r.fechaCita),
+  inicioCita: r.inicioCita,
+  profesional: r.profesional,
+  especialidad: r.especialidad,
+  box: r.box,
+  inasistencias90d: r.inasistencias90d,
+  riesgoInasistencia: r.riesgoInasistencia,
+  creadoEn,
+});
+
 @Injectable()
 export class RecordatoriosRepository extends RecordatoriosRepositoryPort {
   constructor(private readonly db: DbService) {
@@ -37,38 +51,42 @@ export class RecordatoriosRepository extends RecordatoriosRepositoryPort {
   }
 
   async upsertLote(lote: NuevoRecordatorio[], creadoEn: Date) {
-    // Un solo INSERT ... ON CONFLICT para todo el lote. xmax = 0 distingue las filas nuevas de las actualizadas.
-    // Prisma no expresa este upsert por lote ni xmax, así que va como SQL enlazado.
-    const rows = await this.db.query<{ creado: boolean }>(
-      `INSERT INTO recordatorios (cita_id, paciente_id, tipo_identificador, centro_id, fecha_cita, inicio_cita,
-                                  profesional, especialidad, box, inasistencias_90d, riesgo_inasistencia, creado_en)
-       SELECT * FROM unnest($1::text[], $2::text[], $3::int[], $4::text[], $5::date[], $6::timestamp[],
-                            $7::text[], $8::text[], $9::text[], $10::int[], $11::boolean[], $12::timestamp[])
-       ON CONFLICT (cita_id) DO UPDATE
-         SET inasistencias_90d = EXCLUDED.inasistencias_90d,
-             riesgo_inasistencia = EXCLUDED.riesgo_inasistencia,
-             inicio_cita = EXCLUDED.inicio_cita, fecha_cita = EXCLUDED.fecha_cita,
-             profesional = EXCLUDED.profesional, especialidad = EXCLUDED.especialidad, box = EXCLUDED.box
-         WHERE recordatorios.estado = 'pendiente'
-       RETURNING (xmax = 0) AS creado`,
-      [
-        lote.map((r) => r.citaId),
-        lote.map((r) => r.pacienteId),
-        lote.map((r) => r.tipoIdentificador),
-        lote.map((r) => r.centroId),
-        lote.map((r) => r.fechaCita),
-        lote.map((r) => toSqlTimestamp(r.inicioCita)),
-        lote.map((r) => r.profesional),
-        lote.map((r) => r.especialidad),
-        lote.map((r) => r.box),
-        lote.map((r) => r.inasistencias90d),
-        lote.map((r) => r.riesgoInasistencia),
-        lote.map(() => toSqlTimestamp(creadoEn)),
-      ],
-    );
-    const creados = rows.filter((r) => r.creado).length;
-    const actualizados = rows.length - creados;
-    return { creados, actualizados, omitidosPorEnviados: lote.length - rows.length };
+    return this.db.enTransaccion(async (tx) => {
+      const existentes = new Map(
+        (
+          await tx.recordatorio.findMany({
+            where: { citaId: { in: lote.map((r) => r.citaId) } },
+            select: { citaId: true, estado: true },
+          })
+        ).map((e) => [e.citaId, e.estado]),
+      );
+
+      // Nuevos: un solo INSERT. skipDuplicates cubre la carrera con otra generación simultánea.
+      const nuevos = lote.filter((r) => !existentes.has(r.citaId));
+      const { count: creados } = await tx.recordatorio.createMany({
+        data: nuevos.map((r) => aFila(r, creadoEn)),
+        skipDuplicates: true,
+      });
+
+      // Pendientes que ya existían: se refresca el riesgo. Los ya enviados no se tocan.
+      const pendientes = lote.filter((r) => existentes.get(r.citaId) === 'pendiente');
+      for (const r of pendientes) {
+        await tx.recordatorio.updateMany({
+          where: { citaId: r.citaId, estado: 'pendiente' },
+          data: {
+            inasistencias90d: r.inasistencias90d,
+            riesgoInasistencia: r.riesgoInasistencia,
+            inicioCita: r.inicioCita,
+            fechaCita: aFechaDB(r.fechaCita),
+            profesional: r.profesional,
+            especialidad: r.especialidad,
+            box: r.box,
+          },
+        });
+      }
+      const omitidosPorEnviados = lote.length - nuevos.length - pendientes.length;
+      return { creados, actualizados: pendientes.length, omitidosPorEnviados };
+    });
   }
 
   async listar(
@@ -90,9 +108,7 @@ export class RecordatoriosRepository extends RecordatoriosRepositoryPort {
   }
 
   async obtenerParaActualizar(id: number): Promise<Recordatorio | null> {
-    // Bloquea la fila hasta el fin de la transacción: dos envíos simultáneos no pasan a la vez.
-    const bloqueada = await this.db.queryOne(`SELECT id FROM recordatorios WHERE id = $1 FOR UPDATE`, [id]);
-    if (!bloqueada) return null;
+    // La unidad de trabajo es SERIALIZABLE: si otro envío toca la misma fila, la base aborta uno y se repite.
     const fila = await this.db.client.recordatorio.findUnique({ where: { id } });
     return fila ? mapear(fila) : null;
   }
