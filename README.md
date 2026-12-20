@@ -10,7 +10,7 @@ Es dueño de su propia base de datos (Postgres, puerto 5433) y **no conoce** a `
 pnpm install
 cp .env.example .env
 docker compose up -d postgres
-pnpm migration:run
+pnpm migration:run   # prisma migrate deploy
 pnpm start:dev        # http://localhost:3002  ·  docs: /docs
 pnpm test             # unitarias
 pnpm test:e2e         # contra Postgres real (base notificaciones_test)
@@ -37,8 +37,15 @@ pnpm test:e2e         # contra Postgres real (base notificaciones_test)
 - **Canal simulado**: el envío real está fuera de alcance. `CanalRecordatorioPort` es el puerto; `CanalSimuladoService` lo implementa dejando constancia en el log (sin datos personales). Un canal real implementa el mismo puerto sin tocar casos de uso.
 - **Solo citas por confirmar**: `agenda-service` entrega las citas en estado `agendada` que aún no empiezan; las confirmadas no necesitan recordatorio.
 - **Base propia**: ningún servicio lee la base del otro; solo se hablan por HTTP.
-- **Mismos cimientos que `agenda-service`**: configuración validada, migraciones sin `synchronize`, logs estructurados, helmet, límite de peticiones, health `live`/`ready`, Dockerfile multi-etapa sin root, CI.
+- **Mismos cimientos que `agenda-service`**: configuración validada, Prisma como ORM (migraciones versionadas en `prisma/migrations`, nunca `db push` en producción), logs estructurados, helmet, límite de peticiones, health `live`/`ready`, Dockerfile multi-etapa sin root, CI.
 
 ## Fuera de alcance
 
 Envío real de llamadas o mensajes, reintentos y colas de entrega, autenticación entre servicios.
+
+## Base de datos (Prisma)
+
+- Esquema en `prisma/schema.prisma`; migraciones SQL en `prisma/migrations` (los `CHECK` viven ahí porque Prisma no los modela).
+- El cliente se genera con `pnpm prisma:generate` (ya lo hacen `build`, `test` y `start:dev`) y no se versiona.
+- Lecturas y actualizaciones simples van por Prisma Client; lo que Prisma no expresa (upsert por lote con `unnest`, `FOR UPDATE`) va como SQL enlazado vía `DbService.query`.
+- Transacciones: `UnitOfWork.run` abre una transacción de Prisma y `DbService` la usa sola dentro del bloque.

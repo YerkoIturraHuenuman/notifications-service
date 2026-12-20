@@ -1,0 +1,37 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/shared/infrastructure/database/prisma/generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Cola de recordatorios. Una fila por cita: regenerar no duplica.
+/// Los CHECK (estado válido, enviado ⇔ enviado_en) viven en la migración: Prisma no los modela.
+model Recordatorio {
+  id                 BigInt    @id @default(autoincrement())
+  citaId             String    @unique @map("cita_id")
+  pacienteId         String    @map("paciente_id")
+  tipoIdentificador  Int       @map("tipo_identificador") @db.SmallInt
+  centroId           String    @map("centro_id")
+  fechaCita          DateTime  @map("fecha_cita") @db.Date
+  /// Hora de pared del centro, sin zona (se lee con los campos UTC del Date).
+  inicioCita         DateTime  @map("inicio_cita") @db.Timestamp(6)
+  profesional        String
+  especialidad       String
+  box                String
+  inasistencias90d   Int       @map("inasistencias_90d") @db.SmallInt
+  riesgoInasistencia Boolean   @map("riesgo_inasistencia")
+  estado             String    @default("pendiente")
+  canal              String?
+  referenciaEnvio    String?   @map("referencia_envio")
+  creadoEn           DateTime  @map("creado_en") @db.Timestamp(6)
+  enviadoEn          DateTime? @map("enviado_en") @db.Timestamp(6)
+  enviadoPor         String?   @map("enviado_por")
+
+  /// Orden de contacto: más inasistencias primero y, a igual riesgo, la cita más próxima.
+  @@index([centroId, fechaCita, inasistencias90d(sort: Desc), inicioCita, citaId], map: "recordatorios_cola_idx")
+  @@map("recordatorios")
+}

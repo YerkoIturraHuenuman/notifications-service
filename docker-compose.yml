@@ -33,8 +33,9 @@ services:
 
   migrate:
     profiles: ["app"]
-    build: .
-    command: ["node", "dist/src/shared/infrastructure/database/typeorm/run-migrations.js"]
+    build:
+      context: .
+      target: migrate
     environment: *api-env
     depends_on:
       postgres: { condition: service_healthy }

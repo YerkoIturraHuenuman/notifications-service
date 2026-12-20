@@ -21,5 +21,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["node", "jest"]
   },
-  "include": ["src", "migrations", "test"]
+  "include": ["src", "test"]
 }

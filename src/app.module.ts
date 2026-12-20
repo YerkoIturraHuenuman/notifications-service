@@ -7,7 +7,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { RecordatoriosModule } from './recordatorios/recordatorios.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
-import { DatabaseModule } from './shared/infrastructure/database/typeorm/database.module';
+import { DatabaseModule } from './shared/infrastructure/database/prisma/database.module';
 
 @Module({
   imports: [
