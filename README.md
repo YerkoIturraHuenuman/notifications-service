@@ -1,1 +1,44 @@
 # notificaciones-service
+
+Servicio de **recordatorios priorizados**: decide a quién recordar primero según su riesgo de inasistencia. Es uno de los 4 repositorios del problema No-show (ver `agenda-service` para el panorama completo).
+
+Es dueño de su propia base de datos (Postgres, puerto 5433) y **no conoce** a `agenda-service`: recibe las citas ya enriquecidas con el riesgo (las compone el `agenda-bff`).
+
+## Ejecutar
+
+```bash
+pnpm install
+cp .env.example .env
+docker compose up -d postgres
+pnpm migration:run
+pnpm start:dev        # http://localhost:3002  ·  docs: /docs
+pnpm test             # unitarias
+pnpm test:e2e         # contra Postgres real (base notificaciones_test)
+```
+
+## API
+
+| Endpoint | Qué hace |
+|---|---|
+| `POST /api/v1/recordatorios/generar` | Carga las citas a recordar. Idempotente por cita: regenerar actualiza el riesgo de lo pendiente y no toca lo ya enviado |
+| `GET /api/v1/recordatorios?centroId&fecha[&estado]` | La cola del día, de mayor a menor riesgo, con posición y motivo |
+| `POST /api/v1/recordatorios/:id/enviar` | Marca el recordatorio como enviado por el canal (simulado) |
+
+## Regla de prioridad
+
+1. Más inasistencias en los últimos 90 días, primero.
+2. A igual riesgo, la cita más próxima.
+3. Desempate por cita, para que el orden sea estable.
+
+`compararPorRiesgo` (dominio) es la especificación; en la base el mismo criterio lo resuelve el índice `recordatorios_cola_idx`, con paginación. Una prueba e2e comprueba que ambos coinciden.
+
+## Decisiones
+
+- **Canal simulado**: el envío real está fuera de alcance. `CanalRecordatorioPort` es el puerto; `CanalSimuladoService` lo implementa dejando constancia en el log (sin datos personales). Un canal real implementa el mismo puerto sin tocar casos de uso.
+- **Solo citas por confirmar**: `agenda-service` entrega las citas en estado `agendada` que aún no empiezan; las confirmadas no necesitan recordatorio.
+- **Base propia**: ningún servicio lee la base del otro; solo se hablan por HTTP.
+- **Mismos cimientos que `agenda-service`**: configuración validada, migraciones sin `synchronize`, logs estructurados, helmet, límite de peticiones, health `live`/`ready`, Dockerfile multi-etapa sin root, CI.
+
+## Fuera de alcance
+
+Envío real de llamadas o mensajes, reintentos y colas de entrega, autenticación entre servicios.

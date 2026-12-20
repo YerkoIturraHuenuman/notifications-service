@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
 import { LoggerModule } from 'nestjs-pino';
+import { RecordatoriosModule } from './recordatorios/recordatorios.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
 import { DatabaseModule } from './shared/infrastructure/database/typeorm/database.module';
@@ -33,6 +34,7 @@ import { DatabaseModule } from './shared/infrastructure/database/typeorm/databas
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     DatabaseModule,
     SharedModule,
+    RecordatoriosModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
