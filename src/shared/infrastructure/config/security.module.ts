@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
-import { TokenVerifierPort } from '../../application/ports/token-verifier.port';
-import { JwtTokenVerifier } from '../services/jwt-token-verifier';
+import { TokenVerifierPort } from '../../application/ports/tokenVerifier.port';
+import { JwtTokenVerifier } from '../services/jwtTokenVerifier';
 
 @Global()
 @Module({

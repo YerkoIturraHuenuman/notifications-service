@@ -2,44 +2,44 @@ import { Injectable } from '@nestjs/common';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import type { Reminder as ReminderRow } from '@/shared/infrastructure/database/prisma/generated/client';
 import { ReminderStatus, NewReminder, Reminder } from '../../domain/entities/reminder.entity';
-import { RemindersRepositoryPort } from '../../domain/ports/reminders-repository.port';
+import { RemindersRepositoryPort } from '../../domain/ports/remindersRepository.port';
 
-const toIsoDate = (d: Date): string => d.toISOString().slice(0, 10);
+const toIsoDate = (date: Date): string => date.toISOString().slice(0, 10);
 const toDbDate = (date: string): Date => new Date(`${date}T00:00:00Z`);
 
-const map = (r: ReminderRow): Reminder => ({
-  id: Number(r.id),
-  appointmentId: r.appointmentId,
-  patientId: r.patientId,
-  identifierType: r.identifierType,
-  centerId: r.centerId,
-  appointmentDate: toIsoDate(r.appointmentDate),
-  appointmentStartsAt: r.appointmentStartsAt,
-  professional: r.professional,
-  specialty: r.specialty,
-  room: r.room,
-  noShows90d: r.noShows90d,
-  noShowRisk: r.noShowRisk,
-  status: r.status as ReminderStatus,
-  channel: r.channel,
-  deliveryReference: r.deliveryReference,
-  createdAt: r.createdAt,
-  sentAt: r.sentAt,
-  sentBy: r.sentBy,
+const toReminder = (row: ReminderRow): Reminder => ({
+  id: Number(row.id),
+  appointmentId: row.appointmentId,
+  patientId: row.patientId,
+  identifierType: row.identifierType,
+  centerId: row.centerId,
+  appointmentDate: toIsoDate(row.appointmentDate),
+  appointmentStartsAt: row.appointmentStartsAt,
+  professional: row.professional,
+  specialty: row.specialty,
+  room: row.room,
+  noShows90d: row.noShows90d,
+  noShowRisk: row.noShowRisk,
+  status: row.status as ReminderStatus,
+  channel: row.channel,
+  deliveryReference: row.deliveryReference,
+  createdAt: row.createdAt,
+  sentAt: row.sentAt,
+  sentBy: row.sentBy,
 });
 
-const toRow = (r: NewReminder, createdAt: Date) => ({
-  appointmentId: r.appointmentId,
-  patientId: r.patientId,
-  identifierType: r.identifierType,
-  centerId: r.centerId,
-  appointmentDate: toDbDate(r.appointmentDate),
-  appointmentStartsAt: r.appointmentStartsAt,
-  professional: r.professional,
-  specialty: r.specialty,
-  room: r.room,
-  noShows90d: r.noShows90d,
-  noShowRisk: r.noShowRisk,
+const toRow = (row: NewReminder, createdAt: Date) => ({
+  appointmentId: row.appointmentId,
+  patientId: row.patientId,
+  identifierType: row.identifierType,
+  centerId: row.centerId,
+  appointmentDate: toDbDate(row.appointmentDate),
+  appointmentStartsAt: row.appointmentStartsAt,
+  professional: row.professional,
+  specialty: row.specialty,
+  room: row.room,
+  noShows90d: row.noShows90d,
+  noShowRisk: row.noShowRisk,
   createdAt,
 });
 
@@ -50,34 +50,34 @@ export class RemindersRepository extends RemindersRepositoryPort {
   }
 
   async upsertBatch(batch: NewReminder[], createdAt: Date) {
-    return this.db.inTransaction(async (tx) => {
+    return this.db.inTransaction(async (transaction) => {
       const existing = new Map(
         (
-          await tx.reminder.findMany({
-            where: { appointmentId: { in: batch.map((r) => r.appointmentId) } },
+          await transaction.reminder.findMany({
+            where: { appointmentId: { in: batch.map((row) => row.appointmentId) } },
             select: { appointmentId: true, status: true },
           })
-        ).map((e) => [e.appointmentId, e.status]),
+        ).map((row) => [row.appointmentId, row.status]),
       );
 
-      const toCreate = batch.filter((r) => !existing.has(r.appointmentId));
-      const { count: created } = await tx.reminder.createMany({
-        data: toCreate.map((r) => toRow(r, createdAt)),
+      const toCreate = batch.filter((row) => !existing.has(row.appointmentId));
+      const { count: created } = await transaction.reminder.createMany({
+        data: toCreate.map((row) => toRow(row, createdAt)),
         skipDuplicates: true,
       });
 
-      const pending = batch.filter((r) => existing.get(r.appointmentId) === 'pending');
-      for (const r of pending) {
-        await tx.reminder.updateMany({
-          where: { appointmentId: r.appointmentId, status: 'pending' },
+      const pending = batch.filter((row) => existing.get(row.appointmentId) === 'pending');
+      for (const row of pending) {
+        await transaction.reminder.updateMany({
+          where: { appointmentId: row.appointmentId, status: 'pending' },
           data: {
-            noShows90d: r.noShows90d,
-            noShowRisk: r.noShowRisk,
-            appointmentStartsAt: r.appointmentStartsAt,
-            appointmentDate: toDbDate(r.appointmentDate),
-            professional: r.professional,
-            specialty: r.specialty,
-            room: r.room,
+            noShows90d: row.noShows90d,
+            noShowRisk: row.noShowRisk,
+            appointmentStartsAt: row.appointmentStartsAt,
+            appointmentDate: toDbDate(row.appointmentDate),
+            professional: row.professional,
+            specialty: row.specialty,
+            room: row.room,
           },
         });
       }
@@ -93,7 +93,7 @@ export class RemindersRepository extends RemindersRepositoryPort {
   ) {
     const base = { centerId: filter.centerId, appointmentDate: toDbDate(filter.date), ...(filter.status && { status: filter.status }) };
     const search = filter.search?.trim();
-    const contains = (value: string) => ({ contains: value, mode: 'insensitive' as const });
+    const contains = (text: string) => ({ contains: text, mode: 'insensitive' as const });
     const where = search
       ? {
           ...base,
@@ -113,20 +113,20 @@ export class RemindersRepository extends RemindersRepositoryPort {
       client.reminder.count({ where }),
       search ? client.reminder.findMany({ where: base, orderBy, select: { id: true } }) : Promise.resolve(null),
     ]);
-    const positions = ranking && new Map(ranking.map((r, i) => [r.id, i + 1]));
-    return { total, items: rows.map((f, i) => ({ ...map(f), position: positions?.get(f.id) ?? offset + i + 1 })) };
+    const positions = ranking && new Map(ranking.map((row, index) => [row.id, index + 1]));
+    return { total, items: rows.map((row, index) => ({ ...toReminder(row), position: positions?.get(row.id) ?? offset + index + 1 })) };
   }
 
   async getForUpdate(id: number): Promise<Reminder | null> {
     const row = await this.db.client.reminder.findUnique({ where: { id } });
-    return row ? map(row) : null;
+    return row ? toReminder(row) : null;
   }
 
-  async markSent(id: number, channel: string, reference: string, at: Date, por: string): Promise<Reminder> {
+  async markSent(id: number, channel: string, reference: string, at: Date, sentBy: string): Promise<Reminder> {
     const row = await this.db.client.reminder.update({
       where: { id },
-      data: { status: 'sent', channel, deliveryReference: reference, sentAt: at, sentBy: por },
+      data: { status: 'sent', channel, deliveryReference: reference, sentAt: at, sentBy: sentBy },
     });
-    return map(row);
+    return toReminder(row);
   }
 }

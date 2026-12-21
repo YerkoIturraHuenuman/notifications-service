@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
-import { SendReminderUseCase } from './application/use-cases/send-reminder.use-case';
-import { GenerateRemindersUseCase } from './application/use-cases/generate-reminders.use-case';
-import { ListRemindersUseCase } from './application/use-cases/list-reminders.use-case';
-import { ReminderChannelPort } from './domain/ports/reminder-channel.port';
-import { RemindersRepositoryPort } from './domain/ports/reminders-repository.port';
+import { SendReminderUseCase } from './application/useCases/sendReminder.useCase';
+import { GenerateRemindersUseCase } from './application/useCases/generateReminders.useCase';
+import { ListRemindersUseCase } from './application/useCases/listReminders.useCase';
+import { ReminderChannelPort } from './domain/ports/reminderChannel.port';
+import { RemindersRepositoryPort } from './domain/ports/remindersRepository.port';
 import { RemindersController } from './infrastructure/controllers/reminders.controller';
 import { RemindersRepository } from './infrastructure/repositories/reminders.repository';
-import { SimulatedChannelService } from './infrastructure/services/simulated-channel.service';
+import { SimulatedChannelService } from './infrastructure/services/simulatedChannel.service';
 
 @Module({
   controllers: [RemindersController],

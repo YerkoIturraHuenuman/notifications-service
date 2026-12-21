@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { UnitOfWorkPort } from '@/shared/application/ports/unit-of-work.port';
+import { UnitOfWorkPort } from '@/shared/application/ports/unitOfWork.port';
 import { DbService, PrismaUnitOfWork } from './db.service';
 import { PrismaService } from './prisma.service';
 
