@@ -1,4 +1,4 @@
-import { base } from '../../../application/fixtures/sendReminder.useCase.fixtures';
+import { base } from '../../../application/useCases/test/sendReminder.useCase.fixtures';
 import { SimulatedChannelService } from '../simulatedChannel.service';
 
 describe('SimulatedChannelService', () => {

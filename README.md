@@ -76,7 +76,7 @@ Riesgo: 2 o más inasistencias en los últimos 90 días (R7).
 ```
 src/
   reminders/          el módulo de recordatorios
-    domain/           entidades, errores y puertos; no depende de nada
+    domain/           entities (modelos), rules (reglas de negocio), errors y ports; no depende de nada
     application/      casos de uso y DTOs; solo depende de domain
     infrastructure/   controladores, repositorios y canal de envío
   shared/             config, base de datos, guards e interceptores

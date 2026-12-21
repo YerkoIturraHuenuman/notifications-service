@@ -3,7 +3,7 @@ import { Reminder } from '../../../domain/entities/reminder.entity';
 import { RemindersRepositoryPort } from '../../../domain/ports/remindersRepository.port';
 import { GenerateRemindersUseCase } from '../generateReminders.useCase';
 import { ListRemindersUseCase } from '../listReminders.useCase';
-import { base } from '../../fixtures/sendReminder.useCase.fixtures';
+import { base } from './sendReminder.useCase.fixtures';
 
 const clock = { now: () => new Date('2026-12-16T12:00:00Z') } as ClockPort;
 
@@ -11,7 +11,7 @@ describe('GenerateRemindersUseCase', () => {
   it('turns the received appointments into reminders and reports the result', async () => {
     const upsertBatch = jest.fn().mockResolvedValue({ created: 1, updated: 0, skippedBySent: 0 });
     const useCase = new GenerateRemindersUseCase({ upsertBatch } as unknown as RemindersRepositoryPort, clock);
-    const result = await useCase.execute({
+    const output = await useCase.execute({
       centerId: 'CEN-01',
       appointments: [
         {
@@ -27,7 +27,7 @@ describe('GenerateRemindersUseCase', () => {
         },
       ],
     });
-    expect(result).toEqual({ received: 1, created: 1, updated: 0, skippedBySent: 0 });
+    expect(output).toEqual({ received: 1, created: 1, updated: 0, skippedBySent: 0 });
     expect(upsertBatch.mock.calls[0][0][0]).toMatchObject({ appointmentId: 'CIT-1', centerId: 'CEN-01', appointmentDate: '2026-12-17' });
     expect(upsertBatch.mock.calls[0][1]).toEqual(new Date('2026-12-16T12:00:00Z'));
   });

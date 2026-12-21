@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PageDto } from '@/shared/application/dto/page.dto';
 import { toLocalIso } from '@/shared/application/dto/localTime';
-import { explainPriority } from '../../domain/entities/reminder.entity';
+import { ReminderRules } from '../../domain/rules/reminder.rules';
 import { RemindersRepositoryPort } from '../../domain/ports/remindersRepository.port';
 import { ListRemindersQuery, ReminderDto } from '../dto/reminders.dto';
 
@@ -32,7 +32,7 @@ export class ListRemindersUseCase {
         room: r.room,
         noShows90d: r.noShows90d,
         noShowRisk: r.noShowRisk,
-        reason: explainPriority(r),
+        reason: ReminderRules.explainPriority(r),
         status: r.status,
         channel: r.channel,
         sentAt: r.sentAt && toLocalIso(r.sentAt),
