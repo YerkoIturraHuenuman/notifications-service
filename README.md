@@ -1,33 +1,96 @@
 # notifications-service
 
-Recordatorios priorizados por riesgo de inasistencia. Tiene su propia base PostgreSQL y nunca lee la del núcleo: recibe las citas por recordar (las orquesta el BFF) y guarda la cola.
+| | Dev | Contenedor |
+|---|---|---|
+| Puerto | 3002 | 4202 |
+| Base | PostgreSQL en `localhost:5433` | |
 
 ## Cómo ejecutarlo
 
+Requisitos: Node 24, pnpm y Docker.
+
+**Primera vez.** Crea `.env`, levanta Postgres y aplica las migraciones:
+
 ```bash
 pnpm install
-pnpm bootstrap   # primera vez: .env y base
-pnpm dev         # cada vez que se inicia
+pnpm bootstrap
 ```
 
-Queda en http://localhost:3002 (docs en `/docs`). Toda ruta salvo `/health/*` exige `Authorization: Bearer` con el JWT firmado por el BFF; se verifica con la clave pública `JWT_PUBLIC_KEY` (y `JWT_PUBLIC_KEY_PREVIOUS` mientras se rota). Quien actúa sale del token y el panel de jefatura exige rol `manager`. `/docs` solo existe con `SWAGGER_ENABLED=true`. El contenedor escucha en el puerto 4202.
+**Desde la segunda vez.** Levanta Postgres y arranca en modo watch:
 
 ```bash
-pnpm test
-pnpm test:e2e
+pnpm dev
 ```
 
-`pnpm test` corre las pruebas unitarias con cobertura y falla si dominio, casos de uso, guardias, filtros y servicios bajan de 80 % (líneas, ramas, funciones y sentencias). Controladores y repositorios no cuentan en ese número: los cubre `pnpm test:e2e` contra Postgres real.
+## Scripts disponibles
 
-## Comportamiento
+| Comando | Qué hace |
+|---|---|
+| `pnpm dev` | Postgres + `nest start --watch` |
+| `pnpm build` / `pnpm start` | Compila a `dist/` y lo ejecuta |
+| `pnpm lint` | Revisa tipos (`tsc --noEmit`) |
+| `pnpm test` | Pruebas unitarias con cobertura (mínimo 80 %) |
+| `pnpm test:e2e` | Pruebas e2e contra Postgres real |
+| `pnpm migration:run` / `migration:status` | Aplica / consulta migraciones |
+| `pnpm migration:create` | Crea una migración vacía para editarla |
+| `pnpm db:up` | Solo levanta Postgres |
+| `pnpm db:reset` | Borra la base y vuelve a aplicar las migraciones |
 
-- `POST /api/v1/reminders/generate` recibe las citas por confirmar y arma la cola del día ordenada por riesgo. Es idempotente: regenerar actualiza el riesgo y nunca duplica ni toca recordatorios ya enviados.
-- `GET /api/v1/reminders` lista la cola, de mayor a menor riesgo, con paginación y filtro por estado.
-- `POST /api/v1/reminders/:id/send` lo envía por el canal (simulado) una sola vez; un segundo envío responde 409.
-- Riesgo significa 2 o más inasistencias en los últimos 90 días (R7).
+## Ejecutar con Docker
 
-Capas hexagonales (`domain` → `application` → `infrastructure`), Prisma Client para todo el acceso a datos y constantes en carpetas `constants/`.
+Alternativa a `pnpm dev`: la API y Postgres corren en contenedores, sin usar Node local. La API queda en el puerto 4202.
 
-## Convención de nombres en la base
+```bash
+docker compose --profile app up --build
+```
 
-Igual que en el núcleo: la clave primaria es `id_reminder` y las referencias a otros servicios llevan el nombre de la clave original (`id_appointment`, `id_center`, `id_identifier_type`, `id_user_sent_by`). No son claves foráneas reales porque viven en otra base. El código y la API siguen usando `id` y los nombres actuales; Prisma traduce con `@map`.
+## Variables de entorno
+
+Se validan al arrancar (`.env.example` trae todas).
+
+| Variable | Para qué |
+|---|---|
+| `PORT`, `NODE_ENV`, `LOG_LEVEL` | servidor y nivel de logs |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_POOL_MAX`, `DB_SSL` | conexión a Postgres |
+| `CORS_ORIGINS` | orígenes permitidos, separados por coma |
+| `JWT_PUBLIC_KEY`, `JWT_PUBLIC_KEY_PREVIOUS` | verificación del token del BFF |
+| `REFERENCE_NOW` | reloj simulado |
+| `SWAGGER_ENABLED` | publica `/docs` |
+
+`JWT_PUBLIC_KEY` la escribe `pnpm keys` desde `scheduling-bff`.
+
+## API
+
+Prefijo `/api/v1`. Todas las rutas, salvo `/health/*`, piden `Authorization: Bearer` con el token que firma el BFF.
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /reminders/generate` | Arma la cola del día, de mayor a menor riesgo. Es idempotente: regenerar actualiza el riesgo y no toca los ya enviados |
+| `GET /reminders` | Lista la cola con paginación y filtro por estado |
+| `POST /reminders/:id/send` | Lo envía una sola vez por el canal simulado; un segundo envío responde 409 |
+
+Riesgo: 2 o más inasistencias en los últimos 90 días (R7).
+
+## Estructura
+
+```
+src/
+  reminders/          el módulo de recordatorios
+    domain/           entidades, errores y puertos; no depende de nada
+    application/      casos de uso y DTOs; solo depende de domain
+    infrastructure/   controladores, repositorios y canal de envío
+  shared/             config, base de datos, guards e interceptores
+prisma/               esquema y migraciones
+test/                 pruebas e2e
+```
+
+Reglas:
+
+- El dominio no depende de Nest ni de la base de datos.
+- Las constantes van en carpetas `constants/`, nunca al inicio de un archivo.
+- Todo el acceso a datos es Prisma Client; el esquema cambia solo por migraciones.
+- Los logs (pino) registran cada request, response y error, con los datos sensibles ocultos.
+
+## Nombres en la base
+
+Clave primaria `id_reminder`. Las referencias a otros servicios llevan el nombre de la clave original (`id_appointment`, `id_center`, `id_identifier_type`, `id_user_sent_by`) y no son claves foráneas reales, porque viven en otra base. El código y la API usan `id`; Prisma traduce con `@map`.
