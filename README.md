@@ -59,7 +59,7 @@ Se validan al arrancar. `.env.example` trae todas. La base de datos no usa contr
 | `JWT_PUBLIC_KEY` | Clave con que se verifica el token que firma el BFF |
 | `JWT_PUBLIC_KEY_PREVIOUS` | Clave anterior; se acepta mientras se rota la clave |
 | `REFERENCE_NOW` | Fecha y hora simuladas como "ahora" |
-| `SWAGGER_ENABLED` | Publica la documentación en `/docs` |
+| `SWAGGER_ENABLED` | Publica la documentación en `/docs`. Viene activa (`true`); con `false` se apaga |
 
 `JWT_PUBLIC_KEY` la escribe `pnpm keys`, que se ejecuta desde `scheduling-bff`.
 
@@ -74,6 +74,10 @@ Prefijo `/api/v1`. Todas las rutas, salvo `/health/*`, exigen `Authorization: Be
 | `POST /reminders/:id/send` | Envía el recordatorio por el canal simulado. Solo se puede enviar una vez; un segundo envío responde 409 |
 
 El riesgo de inasistencia son 2 o más inasistencias en los últimos 90 días (R7). La cola se ordena por más inasistencias primero; si hay empate, por la cita más temprana.
+
+## Estado y versión
+
+`GET /api/v1/health` (sin token) responde `{ status, service, version }`, con la versión del `package.json`. Para los chequeos de Docker y de infraestructura hay `GET /health/live` y `GET /health/ready` (este último comprueba la base de datos). El servicio no está publicado en internet: su estado se ve a través del BFF.
 
 ## Estructura
 
@@ -94,7 +98,7 @@ Reglas:
 - El controlador recibe un DTO. El caso de uso lo convierte en un modelo con un mapper y, desde ahí, trabaja solo con modelos.
 - Las constantes van en carpetas `constants/`, nunca al inicio de un archivo.
 - Todo el acceso a datos usa Prisma Client. El esquema cambia solo con migraciones.
-- Los logs (pino) registran cada request, response y error, con los datos sensibles ocultos.
+- Los logs (pino) registran cada request, response y error, con los datos sensibles ocultos. Cada línea es un objeto JSON, también en desarrollo.
 
 ## Nombres en la base de datos
 

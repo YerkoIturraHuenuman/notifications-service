@@ -20,17 +20,13 @@ import { DatabaseModule } from './shared/infrastructure/database/prisma/database
       useFactory: (config: ConfigService<Env, true>) => ({
         pinoHttp: {
           level: config.get('LOG_LEVEL', { infer: true }),
-          genReqId: (req) => (req.headers['x-request-id'] as string) ?? randomUUID(),
+          genReqId: (request) => (request.headers['x-request-id'] as string) ?? randomUUID(),
           redact: ['req.headers.authorization', 'req.headers.cookie'],
           serializers: {
-            req: (req: { id: string; method: string; url: string }) => ({ id: req.id, method: req.method, url: req.url }),
-            res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+            req: (request: { id: string; method: string; url: string }) => ({ id: request.id, method: request.method, url: request.url }),
+            res: (response: { statusCode: number }) => ({ statusCode: response.statusCode }),
           },
           autoLogging: false,
-          transport:
-            config.get('NODE_ENV', { infer: true }) === 'development'
-              ? { target: 'pino-pretty', options: { singleLine: true } }
-              : undefined,
         },
       }),
     }),

@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 export const booleanString = z
   .enum(['true', 'false'])
-  .default('false')
-  .transform((v) => v === 'true');
+  .default('true')
+  .transform((flag) => flag === 'true');
 
 export const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
