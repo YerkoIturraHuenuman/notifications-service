@@ -16,7 +16,9 @@
     "migration:status": "prisma migrate status",
     "migration:create": "prisma migrate dev --create-only",
     "db:up": "docker compose up -d postgres",
-    "db:reset": "prisma migrate reset --force"
+    "db:reset": "prisma migrate reset --force",
+    "bootstrap": "[ -f .env ] || cp .env.example .env && docker compose up -d postgres && pnpm migration:run",
+    "dev": "docker compose up -d postgres && pnpm start:dev"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",
