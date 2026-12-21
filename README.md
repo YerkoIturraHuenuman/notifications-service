@@ -77,7 +77,7 @@ Riesgo: 2 o más inasistencias en los últimos 90 días (R7).
 src/
   reminders/          el módulo de recordatorios
     domain/           entities (modelos), rules (reglas de negocio), errors y ports; no depende de nada
-    application/      casos de uso y DTOs; solo depende de domain
+    application/      casos de uso, DTOs y mappers (DTO → modelo); solo depende de domain
     infrastructure/   controladores, repositorios y canal de envío
   shared/             config, base de datos, guards e interceptores
 prisma/               esquema y migraciones
@@ -87,6 +87,7 @@ test/                 pruebas e2e
 Reglas:
 
 - El dominio no depende de Nest ni de la base de datos.
+- El controlador recibe un DTO, el caso de uso lo convierte a un modelo con un mapper y de ahí para adentro trabaja con modelos.
 - Las constantes van en carpetas `constants/`, nunca al inicio de un archivo.
 - Todo el acceso a datos es Prisma Client; el esquema cambia solo por migraciones.
 - Los logs (pino) registran cada request, response y error, con los datos sensibles ocultos.
