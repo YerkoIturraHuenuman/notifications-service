@@ -1,4 +1,3 @@
-/** Pruebas de integración contra Postgres real (docker compose up -d postgres). */
 module.exports = {
   rootDir: '.',
   moduleFileExtensions: ['js', 'json', 'ts'],

@@ -8,30 +8,27 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Cola de recordatorios. Una fila por cita: regenerar no duplica.
-/// Los CHECK (estado válido, enviado ⇔ enviado_en) viven en la migración: Prisma no los modela.
-model Recordatorio {
-  id                 BigInt    @id @default(autoincrement())
-  citaId             String    @unique @map("cita_id")
-  pacienteId         String    @map("paciente_id")
-  tipoIdentificador  Int       @map("tipo_identificador") @db.SmallInt
-  centroId           String    @map("centro_id")
-  fechaCita          DateTime  @map("fecha_cita") @db.Date
-  /// Hora de pared del centro, sin zona (se lee con los campos UTC del Date).
-  inicioCita         DateTime  @map("inicio_cita") @db.Timestamp(6)
-  profesional        String
-  especialidad       String
-  box                String
-  inasistencias90d   Int       @map("inasistencias_90d") @db.SmallInt
-  riesgoInasistencia Boolean   @map("riesgo_inasistencia")
-  estado             String    @default("pendiente")
-  canal              String?
-  referenciaEnvio    String?   @map("referencia_envio")
-  creadoEn           DateTime  @map("creado_en") @db.Timestamp(6)
-  enviadoEn          DateTime? @map("enviado_en") @db.Timestamp(6)
-  enviadoPor         String?   @map("enviado_por")
+model Reminder {
+  id              BigInt   @id @default(autoincrement()) @map("id_reminder")
+  appointmentId   String   @unique @map("id_appointment")
+  patientId       String   @map("patient_id")
+  identifierType  Int      @map("id_identifier_type") @db.SmallInt
+  centerId        String   @map("id_center")
+  appointmentDate DateTime @map("appointment_date") @db.Date
 
-  /// Orden de contacto: más inasistencias primero y, a igual riesgo, la cita más próxima.
-  @@index([centroId, fechaCita, inasistencias90d(sort: Desc), inicioCita, citaId], map: "recordatorios_cola_idx")
-  @@map("recordatorios")
+  appointmentStartsAt DateTime  @map("appointment_starts_at") @db.Timestamp(6)
+  professional        String
+  specialty           String
+  room                String
+  noShows90d          Int       @map("no_shows_90d") @db.SmallInt
+  noShowRisk          Boolean   @map("no_show_risk")
+  status              String    @default("pending")
+  channel             String?
+  deliveryReference   String?   @map("delivery_reference")
+  createdAt           DateTime  @map("created_at") @db.Timestamp(6)
+  sentAt              DateTime? @map("sent_at") @db.Timestamp(6)
+  sentBy              String?   @map("id_user_sent_by")
+
+  @@index([centerId, appointmentDate, noShows90d(sort: Desc), appointmentStartsAt, appointmentId], map: "reminders_queue_idx")
+  @@map("reminders")
 }

@@ -1,19 +1,19 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { Public } from '../interceptors/guards/public.decorator';
 import { DbService } from '../database/prisma/db.service';
 
+@Public()
 @ApiExcludeController()
 @Controller('health')
 export class HealthController {
   constructor(private readonly db: DbService) {}
 
-  /** Liveness: el proceso responde. */
   @Get('live')
   live() {
     return { status: 'ok' };
   }
 
-  /** Readiness: además la base de datos responde. */
   @Get('ready')
   async ready() {
     if (!(await this.db.ping(1500))) {

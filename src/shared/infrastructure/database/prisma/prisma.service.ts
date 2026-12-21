@@ -4,7 +4,6 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Env } from '@/shared/infrastructure/config/env';
 import { PrismaClient } from './generated/client';
 
-/** Cliente de Prisma con el driver de pg y el pool configurado desde las variables DB_*. */
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor(config: ConfigService<Env, true>) {
@@ -17,7 +16,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         database: config.get('DB_NAME', { infer: true }),
         max: config.get('DB_POOL_MAX', { infer: true }),
         ssl: config.get('DB_SSL', { infer: true }) ? { rejectUnauthorized: false } : false,
-        application_name: 'notificaciones-service',
+        application_name: 'notifications-service',
       }),
     });
   }

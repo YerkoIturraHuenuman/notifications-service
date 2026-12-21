@@ -1,11 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { sign } from 'node:crypto';
+import { TEST_ACTORS, TEST_DB, TEST_KEYS, TEST_TOKEN_TTL_SECONDS } from '../constants/test-app.constants';
 
-/** Una base nueva por ejecución: `migrate deploy` la crea si falta, así no hay que borrar ni vaciar nada con SQL. */
-const TEST_DB = `${process.env.DB_NAME_TEST ?? 'notificaciones_test'}_${Date.now().toString(36)}_${process.pid}`;
-
-/** Aplica las migraciones de Prisma a la base de pruebas, el mismo camino que producción. */
 export async function resetTestDatabase(): Promise<void> {
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
     env: { ...process.env, DB_NAME: TEST_DB, DATABASE_URL: '' },
@@ -14,6 +13,7 @@ export async function resetTestDatabase(): Promise<void> {
 }
 
 export async function createTestApp(): Promise<INestApplication> {
+  process.env.JWT_PUBLIC_KEY = TEST_KEYS.publicKey.export({ type: 'spki', format: 'pem' }).toString();
   await resetTestDatabase();
   process.env.DB_NAME = TEST_DB;
   process.env.NODE_ENV = 'test';
@@ -27,4 +27,25 @@ export async function createTestApp(): Promise<INestApplication> {
   configureApp(app);
   await app.init();
   return app;
+}
+
+const AUDIENCE = 'notifications-service';
+
+const encode = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+export function tokenFor(actor: keyof typeof TEST_ACTORS = 'manager', overrides: Record<string, unknown> = {}): string {
+  const header = encode({ alg: 'EdDSA', typ: 'JWT' });
+  const payload = encode({
+    ...TEST_ACTORS[actor],
+    iss: 'scheduling-bff',
+    aud: [AUDIENCE],
+    exp: Math.floor(Date.now() / 1000) + TEST_TOKEN_TTL_SECONDS,
+    ...overrides,
+  });
+  const signature = sign(null, Buffer.from(`${header}.${payload}`), TEST_KEYS.privateKey).toString('base64url');
+  return `${header}.${payload}.${signature}`;
+}
+
+export function authorizedClient(app: INestApplication, actor: keyof typeof TEST_ACTORS = 'manager') {
+  return request.agent(app.getHttpServer()).set('authorization', `Bearer ${tokenFor(actor)}`);
 }

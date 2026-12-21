@@ -7,8 +7,9 @@ import { Env } from './shared/infrastructure/config/env';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
-  configureApp(app, { swagger: true });
-  await app.listen(app.get(ConfigService<Env, true>).get('PORT', { infer: true }), '0.0.0.0');
+  const config = app.get(ConfigService<Env, true>);
+  configureApp(app, { swagger: config.get('SWAGGER_ENABLED', { infer: true }) });
+  await app.listen(config.get('PORT', { infer: true }), '0.0.0.0');
 }
 
 bootstrap();

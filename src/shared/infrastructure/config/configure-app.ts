@@ -6,14 +6,12 @@ import { Logger } from 'nestjs-pino';
 import { Env } from './env';
 import { DomainExceptionFilter } from '../interceptors/filters/domain-exception.filter';
 
-/** Misma configuración para el servidor real y para las pruebas e2e. */
-export function configureApp(app: INestApplication, opciones: { swagger?: boolean } = {}): void {
+export function configureApp(app: INestApplication, options: { swagger?: boolean } = {}): void {
   const config = app.get(ConfigService<Env, true>);
 
   try {
     app.useLogger(app.get(Logger));
   } catch {
-    /* sin LoggerModule (pruebas): se usa el logger por defecto */
   }
   app.use(helmet());
   app.enableCors({
@@ -25,10 +23,10 @@ export function configureApp(app: INestApplication, opciones: { swagger?: boolea
   app.useGlobalFilters(new DomainExceptionFilter());
   app.enableShutdownHooks();
 
-  if (opciones.swagger) {
+  if (options.swagger) {
     const swagger = new DocumentBuilder()
-      .setTitle('notificaciones-service')
-      .setDescription('Recordatorios priorizados por riesgo de inasistencia')
+      .setTitle('notifications-service')
+      .setDescription('Reminders prioritized by no-show risk')
       .setVersion('1.0.0')
       .build();
     SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swagger));
