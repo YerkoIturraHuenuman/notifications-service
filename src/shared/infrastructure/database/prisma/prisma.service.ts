@@ -12,7 +12,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         host: config.get('DB_HOST', { infer: true }),
         port: config.get('DB_PORT', { infer: true }),
         user: config.get('DB_USER', { infer: true }),
-        password: config.get('DB_PASSWORD', { infer: true }),
         database: config.get('DB_NAME', { infer: true }),
         max: config.get('DB_POOL_MAX', { infer: true }),
         ssl: config.get('DB_SSL', { infer: true }) ? { rejectUnauthorized: false } : false,
