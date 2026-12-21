@@ -6,10 +6,8 @@ Recordatorios priorizados por riesgo de inasistencia. Tiene su propia base Postg
 
 ```bash
 pnpm install
-cp .env.example .env
-docker compose up -d postgres
-pnpm migration:run
-pnpm start:dev
+pnpm bootstrap   # primera vez: .env y base
+pnpm dev         # cada vez que se inicia
 ```
 
 Queda en http://localhost:3002 (docs en `/docs`). Toda ruta salvo `/health/*` exige `Authorization: Bearer` con el JWT firmado por el BFF; se verifica con la clave pública `JWT_PUBLIC_KEY` (y `JWT_PUBLIC_KEY_PREVIOUS` mientras se rota). Quien actúa sale del token y el panel de jefatura exige rol `manager`. `/docs` solo existe con `SWAGGER_ENABLED=true`. El contenedor escucha en el puerto 4202.
