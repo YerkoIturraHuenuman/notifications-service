@@ -1,15 +1,15 @@
 # notifications-service
 
-| | Dev | Contenedor |
+| | Desarrollo | Contenedor |
 |---|---|---|
 | Puerto | 3002 | 4202 |
-| Base | PostgreSQL en `localhost:5433` | |
+| Base de datos | PostgreSQL en `localhost:5433` | PostgreSQL en el mismo despliegue |
 
 ## Cómo ejecutarlo
 
 Requisitos: Node 24, pnpm y Docker.
 
-**Primera vez.** Crea `.env`, levanta Postgres y aplica las migraciones:
+**Primera vez.** Crea el `.env`, levanta Postgres y aplica las migraciones:
 
 ```bash
 pnpm install
@@ -26,15 +26,17 @@ pnpm dev
 
 | Comando | Qué hace |
 |---|---|
-| `pnpm dev` | Postgres + `nest start --watch` |
-| `pnpm build` / `pnpm start` | Compila a `dist/` y lo ejecuta |
-| `pnpm lint` | Revisa tipos (`tsc --noEmit`) |
+| `pnpm dev` | Levanta Postgres y arranca en modo watch (`nest start --watch`) |
+| `pnpm build` | Compila a `dist/` |
+| `pnpm start` | Ejecuta lo compilado en `dist/` |
+| `pnpm lint` | Revisa los tipos (`tsc --noEmit`) |
 | `pnpm test` | Pruebas unitarias con cobertura (mínimo 80 %) |
-| `pnpm test:e2e` | Pruebas e2e contra Postgres real |
-| `pnpm migration:run` / `migration:status` | Aplica / consulta migraciones |
-| `pnpm migration:create` | Crea una migración vacía para editarla |
+| `pnpm test:e2e` | Pruebas e2e contra un Postgres real |
+| `pnpm migration:run` | Aplica las migraciones pendientes |
+| `pnpm migration:status` | Muestra qué migraciones están aplicadas |
+| `pnpm migration:create` | Crea una migración vacía para editarla a mano |
 | `pnpm db:up` | Solo levanta Postgres |
-| `pnpm db:reset` | Borra la base y vuelve a aplicar las migraciones |
+| `pnpm db:reset` | Borra la base y vuelve a aplicar las migraciones (queda sin datos) |
 
 ## Ejecutar con Docker
 
@@ -46,40 +48,42 @@ docker compose --profile app up --build
 
 ## Variables de entorno
 
-Se validan al arrancar (`.env.example` trae todas).
+Se validan al arrancar. `.env.example` trae todas. La base de datos no usa contraseña.
 
-| Variable | Para qué |
+| Variable | Para qué sirve |
 |---|---|
-| `PORT`, `NODE_ENV`, `LOG_LEVEL` | servidor y nivel de logs |
-| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_POOL_MAX`, `DB_SSL` | conexión a Postgres |
-| `CORS_ORIGINS` | orígenes permitidos, separados por coma |
-| `JWT_PUBLIC_KEY`, `JWT_PUBLIC_KEY_PREVIOUS` | verificación del token del BFF |
-| `REFERENCE_NOW` | reloj simulado |
-| `SWAGGER_ENABLED` | publica `/docs` |
+| `PORT`, `NODE_ENV`, `LOG_LEVEL` | Puerto, entorno y nivel de logs |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME` | Dirección de Postgres y nombre de la base |
+| `DB_POOL_MAX`, `DB_SSL` | Máximo de conexiones y uso de SSL |
+| `CORS_ORIGINS` | Orígenes permitidos, separados por coma |
+| `JWT_PUBLIC_KEY` | Clave con que se verifica el token que firma el BFF |
+| `JWT_PUBLIC_KEY_PREVIOUS` | Clave anterior; se acepta mientras se rota la clave |
+| `REFERENCE_NOW` | Fecha y hora simuladas como "ahora" |
+| `SWAGGER_ENABLED` | Publica la documentación en `/docs` |
 
-`JWT_PUBLIC_KEY` la escribe `pnpm keys` desde `scheduling-bff`.
+`JWT_PUBLIC_KEY` la escribe `pnpm keys`, que se ejecuta desde `scheduling-bff`.
 
 ## API
 
-Prefijo `/api/v1`. Todas las rutas, salvo `/health/*`, piden `Authorization: Bearer` con el token que firma el BFF.
+Prefijo `/api/v1`. Todas las rutas, salvo `/health/*`, exigen `Authorization: Bearer <token>` con el token que firma el BFF.
 
 | Ruta | Qué hace |
 |---|---|
-| `POST /reminders/generate` | Arma la cola del día, de mayor a menor riesgo. Es idempotente: regenerar actualiza el riesgo y no toca los ya enviados |
-| `GET /reminders` | Lista la cola con paginación y filtro por estado |
-| `POST /reminders/:id/send` | Lo envía una sola vez por el canal simulado; un segundo envío responde 409 |
+| `POST /reminders/generate` | Arma la cola de recordatorios del día, de mayor a menor riesgo de inasistencia. Se puede repetir: vuelve a calcular el riesgo y no toca los recordatorios ya enviados |
+| `GET /reminders` | Lista la cola con paginación, filtro por estado y búsqueda |
+| `POST /reminders/:id/send` | Envía el recordatorio por el canal simulado. Solo se puede enviar una vez; un segundo envío responde 409 |
 
-Riesgo: 2 o más inasistencias en los últimos 90 días (R7).
+El riesgo de inasistencia son 2 o más inasistencias en los últimos 90 días (R7). La cola se ordena por más inasistencias primero; si hay empate, por la cita más temprana.
 
 ## Estructura
 
 ```
 src/
-  reminders/          el módulo de recordatorios
+  reminders/          módulo de recordatorios
     domain/           entities (modelos), rules (reglas de negocio), errors y ports; no depende de nada
-    application/      casos de uso, DTOs y mappers (DTO → modelo); solo depende de domain
+    application/      casos de uso, DTOs y mappers (DTO a modelo); solo depende de domain
     infrastructure/   controladores, repositorios y canal de envío
-  shared/             config, base de datos, guards e interceptores
+  shared/             configuración, base de datos, guards e interceptores
 prisma/               esquema y migraciones
 test/                 pruebas e2e
 ```
@@ -87,11 +91,11 @@ test/                 pruebas e2e
 Reglas:
 
 - El dominio no depende de Nest ni de la base de datos.
-- El controlador recibe un DTO, el caso de uso lo convierte a un modelo con un mapper y de ahí para adentro trabaja con modelos.
+- El controlador recibe un DTO. El caso de uso lo convierte en un modelo con un mapper y, desde ahí, trabaja solo con modelos.
 - Las constantes van en carpetas `constants/`, nunca al inicio de un archivo.
-- Todo el acceso a datos es Prisma Client; el esquema cambia solo por migraciones.
+- Todo el acceso a datos usa Prisma Client. El esquema cambia solo con migraciones.
 - Los logs (pino) registran cada request, response y error, con los datos sensibles ocultos.
 
-## Nombres en la base
+## Nombres en la base de datos
 
-Clave primaria `id_reminder`. Las referencias a otros servicios llevan el nombre de la clave original (`id_appointment`, `id_center`, `id_identifier_type`, `id_user_sent_by`) y no son claves foráneas reales, porque viven en otra base. El código y la API usan `id`; Prisma traduce con `@map`.
+La clave primaria es `id_reminder`. Las referencias a datos de otros servicios llevan el nombre de la clave original (`id_appointment`, `id_center`, `id_identifier_type`, `id_user_sent_by`). No son claves foráneas, porque esos datos viven en la base de otro servicio. El código y la API usan siempre `id`; Prisma traduce con `@map`.

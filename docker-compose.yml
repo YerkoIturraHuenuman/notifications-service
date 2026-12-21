@@ -6,7 +6,6 @@ x-api-env: &api-env
   DB_HOST: postgres
   DB_PORT: 5432
   DB_USER: ${DB_USER:-notifications}
-  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
   DB_NAME: ${DB_NAME:-notifications}
   SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
   JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?set JWT_PUBLIC_KEY}
@@ -20,7 +19,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-notifications}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_DB: ${DB_NAME:-notifications}
     ports:
       - "${DB_PORT:-5433}:5432"
