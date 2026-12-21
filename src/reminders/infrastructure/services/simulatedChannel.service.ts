@@ -6,9 +6,9 @@ import { ReminderChannelPort } from '../../domain/ports/reminderChannel.port';
 export class SimulatedChannelService extends ReminderChannelPort {
   private readonly logger = new Logger(SimulatedChannelService.name);
 
-  async send(r: Reminder): Promise<{ channel: string; reference: string }> {
-    const reference = `SIM-${r.appointmentId}`;
-    this.logger.log(`Simulated reminder ${reference} for appointment ${r.appointmentId}`);
+  async send(reminder: Reminder): Promise<{ channel: string; reference: string }> {
+    const reference = `SIM-${reminder.appointmentId}`;
+    this.logger.log({ msg: 'simulated reminder', reference, appointmentId: reminder.appointmentId });
     return { channel: 'simulated', reference };
   }
 }
