@@ -1,4 +1,4 @@
-# Compila, prueba y despliega con el workflow del repo infra.
+# Compila, prueba y despliega con el workflow del repo infra-public.
 name: deploy
 
 on:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   deploy:
-    uses: YerkoIturraHuenuman/infra/.github/workflows/app-deploy.yml@main
+    uses: YerkoIturraHuenuman/infra-public/.github/workflows/app-deploy.yml@main
     with:
       pruebas: nest
     secrets: inherit

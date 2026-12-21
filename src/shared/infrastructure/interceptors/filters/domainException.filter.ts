@@ -1,67 +1,64 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Response } from 'express';
-import { STATUS_BY_KIND } from '../../constants/domainException.filter.constants';
+import { DATABASE_ERRORS, STATUS_BY_KIND } from '../../constants/domainException.filter.constants';
+
+interface DomainError {
+  kind?: string;
+  code?: string;
+  message?: string;
+  details?: unknown;
+}
 
 @Catch()
 export class DomainExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(DomainExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const res = host.switchToHttp().getResponse<Response>();
-    const err = exception as { kind?: string; code?: string; message?: string; details?: unknown };
+    const response = host.switchToHttp().getResponse<Response>();
+    const error = exception as DomainError;
 
-    if (err?.kind && STATUS_BY_KIND[err.kind]) {
-      res.status(STATUS_BY_KIND[err.kind]).json({
-        statusCode: STATUS_BY_KIND[err.kind],
-        code: err.code ?? 'ERROR_DOMAIN',
-        message: err.message,
-        details: err.details,
-      });
-      return;
-    }
+    if (error?.kind && STATUS_BY_KIND[error.kind]) return this.sendDomainError(response, error);
+    if (exception instanceof HttpException) return this.sendHttpError(response, exception);
 
-    if (exception instanceof HttpException) {
-      const status = exception.getStatus();
-      const body = exception.getResponse();
-      const message = typeof body === 'string' ? body : (body as any).message;
-      res.status(status).json({
-        statusCode: status,
-        code: (typeof body === 'object' && (body as { code?: string }).code) || (status === 400 ? 'INVALID_REQUEST' : 'ERROR_HTTP'),
-        message,
-      });
-      return;
-    }
+    const databaseError = exception as { code?: string; constraint?: string };
+    const known = databaseError?.code ? DATABASE_ERRORS[databaseError.code] : undefined;
+    if (known) return this.sendDatabaseError(response, known, databaseError?.constraint);
 
-    const pg = exception as { code?: string; constraint?: string };
-    if (pg?.code === '23P01' || pg?.code === '23505') {
-      res.status(HttpStatus.CONFLICT).json({
-        statusCode: 409,
-        code: 'DATA_CONFLICT',
-        message: 'La operación choca con datos existentes (box ocupado u oferta duplicada).',
-        details: { constraint: pg.constraint },
-      });
-      return;
-    }
-    if (pg?.code === '23000') {
-      res.status(HttpStatus.CONFLICT).json({
-        statusCode: 409,
-        code: 'IMMUTABLE_RECORD',
-        message: 'Ese registro es parte del historial y no se puede borrar ni modificar.',
-      });
-      return;
-    }
-    if (pg?.code === '23503') {
-      res.status(HttpStatus.UNPROCESSABLE_ENTITY).json({
-        statusCode: 422,
-        code: 'INVALID_REFERENCE',
-        message: 'Una referencia no existe (usuario, centro, profesional u otro).',
-        details: { constraint: pg.constraint },
-      });
-      return;
-    }
+    this.sendUnexpectedError(response, exception);
+  }
 
-    this.logger.error(exception instanceof Error ? exception.stack : String(exception));
-    res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+  private sendDomainError(response: Response, error: DomainError): void {
+    response.status(STATUS_BY_KIND[error.kind!]).json({
+      statusCode: STATUS_BY_KIND[error.kind!],
+      code: error.code ?? 'ERROR_DOMAIN',
+      message: error.message,
+      details: error.details,
+    });
+  }
+
+  private sendHttpError(response: Response, exception: HttpException): void {
+    const status = exception.getStatus();
+    const body = exception.getResponse();
+    const message = typeof body === 'string' ? body : (body as any).message;
+    response.status(status).json({
+      statusCode: status,
+      code: (typeof body === 'object' && (body as { code?: string }).code) || (status === 400 ? 'INVALID_REQUEST' : 'ERROR_HTTP'),
+      message,
+    });
+  }
+
+  private sendDatabaseError(response: Response, { withConstraint, ...body }: (typeof DATABASE_ERRORS)[string], constraint?: string): void {
+    response.status(body.statusCode).json({ ...body, ...(withConstraint && { details: { constraint } }) });
+  }
+
+  private sendUnexpectedError(response: Response, exception: unknown): void {
+    this.logger.error({
+      msg: 'unhandled exception',
+      errorName: exception instanceof Error ? exception.name : undefined,
+      message: exception instanceof Error ? exception.message : String(exception),
+      stack: exception instanceof Error ? exception.stack : undefined,
+    });
+    response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: 500,
       code: 'ERROR_INTERNAL',
       message: 'Error interno del servidor',
