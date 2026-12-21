@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { UnitOfWorkPort } from '@/shared/application/ports/unit-of-work.port';
+import { UnitOfWorkPort } from '@/shared/application/ports/unitOfWork.port';
 import { Prisma } from './generated/client';
 import { PrismaService } from './prisma.service';
 import { transactionStorage, SERIALIZATION_RETRIES } from '../../constants/db.service.constants';
 
 type Client = Prisma.TransactionClient;
 const waiting = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
-const isSerializationConflict = (e: unknown): boolean => (e as { code?: string })?.code === 'P2034';
+const isSerializationConflict = (error: unknown): boolean => (error as { code?: string })?.code === 'P2034';
 
 @Injectable()
 export class DbService {
@@ -16,7 +16,7 @@ export class DbService {
     return transactionStorage.getStore() ?? this.prisma;
   }
 
-  async inTransaction<T>(work: (tx: Client) => Promise<T>): Promise<T> {
+  async inTransaction<T>(work: (transaction: Client) => Promise<T>): Promise<T> {
     const current = transactionStorage.getStore();
     return current ? work(current) : this.prisma.$transaction(work);
   }
@@ -25,7 +25,7 @@ export class DbService {
     try {
       await Promise.race([
         this.prisma.reminder.findFirst({ select: { id: true } }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
+        new Promise((resolve, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
       ]);
       return true;
     } catch {
@@ -44,7 +44,7 @@ export class PrismaUnitOfWork extends UnitOfWorkPort {
     if (transactionStorage.getStore()) return work();
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this.prisma.$transaction((tx) => transactionStorage.run(tx, work), {
+        return await this.prisma.$transaction((transaction) => transactionStorage.run(transaction, work), {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
           maxWait: 5000,
           timeout: 15000,

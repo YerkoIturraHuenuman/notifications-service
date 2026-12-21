@@ -1,11 +1,11 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { SessionClaims } from '@/shared/application/dto/session-claims';
-import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/current-actor.decorator';
+import { SessionClaims } from '@/shared/application/dto/sessionClaims';
+import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/currentActor.decorator';
 import { GenerateRemindersBody, ListRemindersQuery } from '../../application/dto/reminders.dto';
-import { SendReminderUseCase } from '../../application/use-cases/send-reminder.use-case';
-import { GenerateRemindersUseCase } from '../../application/use-cases/generate-reminders.use-case';
-import { ListRemindersUseCase } from '../../application/use-cases/list-reminders.use-case';
+import { SendReminderUseCase } from '../../application/useCases/sendReminder.useCase';
+import { GenerateRemindersUseCase } from '../../application/useCases/generateReminders.useCase';
+import { ListRemindersUseCase } from '../../application/useCases/listReminders.useCase';
 
 @ApiTags('reminders')
 @Controller('reminders')

@@ -1,7 +1,7 @@
 import { Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClockPort } from '@/shared/application/ports/clock.port';
-import { parseLocalDateTime } from '@/shared/application/dto/local-time';
+import { parseLocalDateTime } from '@/shared/application/dto/localTime';
 import { Env } from './env';
 
 export class SystemClock extends ClockPort {

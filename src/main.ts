@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { configureApp } from './shared/infrastructure/config/configure-app';
+import { configureApp } from './shared/infrastructure/config/configureApp';
 import { Env } from './shared/infrastructure/config/env';
 
 async function bootstrap(): Promise<void> {
