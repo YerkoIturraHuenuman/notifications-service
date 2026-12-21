@@ -10,6 +10,6 @@ permissions:
 
 jobs:
   reiniciar:
-    uses: YerkoIturraHuenuman/infra/.github/workflows/app-reset-db.yml@main
+    uses: YerkoIturraHuenuman/infra-public/.github/workflows/app-reset-db.yml@main
     with:
       contenedor: notifications
