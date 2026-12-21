@@ -1,22 +1,25 @@
 import { defineConfig } from 'prisma/config';
 
-function cargarEnv(): void {
+function loadEnv(): void {
   try {
     process.loadEnvFile();
   } catch {
-    /* sin .env: se usan las variables del entorno */
+    return;
   }
 }
-cargarEnv();
 
-const e = process.env;
-/** La URL se arma con las mismas variables DB_* que usa la aplicación, para no tener dos configuraciones. */
-const url =
-  (e.DATABASE_URL || undefined) ??
-  `postgresql://${encodeURIComponent(e.DB_USER ?? '')}:${encodeURIComponent(e.DB_PASSWORD ?? '')}@${e.DB_HOST ?? 'localhost'}:${e.DB_PORT ?? '5432'}/${e.DB_NAME ?? ''}`;
+function databaseUrl(): string {
+  const env = process.env;
+  if (env.DATABASE_URL) return env.DATABASE_URL;
+  const user = encodeURIComponent(env.DB_USER ?? '');
+  const password = encodeURIComponent(env.DB_PASSWORD ?? '');
+  return `postgresql://${user}:${password}@${env.DB_HOST ?? 'localhost'}:${env.DB_PORT ?? '5433'}/${env.DB_NAME ?? ''}`;
+}
+
+loadEnv();
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: { path: 'prisma/migrations' },
-  datasource: { url },
+  datasource: { url: databaseUrl() },
 });

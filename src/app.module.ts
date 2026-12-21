@@ -4,14 +4,17 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
 import { LoggerModule } from 'nestjs-pino';
-import { RecordatoriosModule } from './recordatorios/recordatorios.module';
+import { RemindersModule } from './reminders/reminders.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
+import { SecurityModule } from './shared/infrastructure/config/security.module';
+import { JwtAuthGuard } from './shared/infrastructure/interceptors/guards/jwt-auth.guard';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
 import { DatabaseModule } from './shared/infrastructure/database/prisma/database.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    SecurityModule,
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
@@ -34,8 +37,11 @@ import { DatabaseModule } from './shared/infrastructure/database/prisma/database
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     DatabaseModule,
     SharedModule,
-    RecordatoriosModule,
+    RemindersModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+  ],
 })
 export class AppModule {}

@@ -1,4 +1,3 @@
-// Jest no expone process.loadEnvFile: se leen las variables de .env (si existe) sin pisar las del entorno.
 const fs = require('node:fs');
 const path = require('node:path');
 const file = path.join(__dirname, '..', '..', '.env');

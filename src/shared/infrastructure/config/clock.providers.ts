@@ -4,7 +4,6 @@ import { ClockPort } from '@/shared/application/ports/clock.port';
 import { parseLocalDateTime } from '@/shared/application/dto/local-time';
 import { Env } from './env';
 
-/** Hora real del centro, convertida a hora de pared. */
 export class SystemClock extends ClockPort {
   constructor(private readonly timeZone: string) {
     super();
@@ -15,7 +14,6 @@ export class SystemClock extends ClockPort {
   }
 }
 
-/** Arranca en `reference` y avanza en tiempo real. Sirve para demos con la fecha de referencia del paquete de datos. */
 export class SimulatedClock extends ClockPort {
   private readonly bootedAt = Date.now();
   constructor(private readonly reference: Date) {
