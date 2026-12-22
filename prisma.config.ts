@@ -12,7 +12,7 @@ function databaseUrl(): string {
   const env = process.env;
   if (env.DATABASE_URL) return env.DATABASE_URL;
   const user = encodeURIComponent(env.DB_USER ?? '');
-  return `postgresql://${user}@${env.DB_HOST ?? 'localhost'}:${env.DB_PORT ?? '5433'}/${env.DB_NAME ?? ''}`;
+  return `postgresql://${user}@${env.DB_HOST ?? 'localhost'}:${env.DB_PORT ?? '5432'}/${env.DB_NAME ?? ''}`;
 }
 
 loadEnv();
